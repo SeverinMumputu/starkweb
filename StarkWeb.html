@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StarkWeb - Local Environment Protocol</title>
+    
+    <!-- 1. Importation de Tailwind CSS (Style) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. Importation de React et ReactDOM (Moteur) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- 3. Importation de Babel (Pour comprendre le code JSX dans le navigateur) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Configuration Tailwind pour les effets spécifiques -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', "Liberation Mono", "Courier New", 'monospace'],
+                        sans: ['ui-sans-serif', 'system-ui', '-apple-system', "Segoe UI", 'Roboto', "Helvetica Neue", 'Arial', 'sans-serif'],
+                    },
+                    animation: {
+                        'in': 'fadeIn 0.5s ease-out',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* CSS Global pour scrollbar futuriste */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: rgba(6, 182, 212, 0.3); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background-color: rgba(6, 182, 212, 0.6); }
+        
+        body {
+            background-color: #020617; /* Slate 950 */
+            color: #cffafe; /* Cyan 100 */
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- NOTRE APPLICATION REACT -->
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- 1. BIBLIOTHÈQUE D'ICÔNES (SVG Intégrés pour éviter les dépendances externes lourdes) ---
+        const Icons = {
+            ShieldCheck: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>,
+            Wifi: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>,
+            FolderPlus: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 2H4a2 2 0 0 0-2 2v13.65a2.35 2.35 0 0 0 .35 1.16"/><line x1="12" y1="10" x2="12" y2="16"/><line x1="9" y1="13" x2="15" y2="13"/></svg>,
+            Code: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>,
+            Activity: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>,
+            Square: ({size=24, fill="none", className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></svg>,
+            Play: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+            Layers: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>,
+            Upload: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
+            ArrowRight: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+            Database: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>,
+            Cpu: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>,
+            CheckCircle: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            Globe: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>,
+            Terminal: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>,
+            FileCode: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m9 13-2 2 2 2"/><path d="m15 13 2 2-2 2"/></svg>,
+            Settings: ({size=24, className=""}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.39a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        };
+
+        // --- 2. COMPOSANTS UI ATOMIQUES ---
+
+        const JarvisCard = ({ children, className = "" }) => (
+            <div className={`relative bg-slate-900/80 backdrop-blur-md border border-cyan-500/30 shadow-[0_0_15px_rgba(8,145,178,0.1)] rounded-lg p-6 text-cyan-100 ${className}`}>
+                <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-cyan-400"></div>
+                <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-cyan-400"></div>
+                <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-cyan-400"></div>
+                <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-cyan-400"></div>
+                {children}
+            </div>
+        );
+
+        const JarvisButton = ({ onClick, children, variant = "primary", disabled = false, className = "" }) => {
+            const baseStyle = "relative group font-mono uppercase text-xs tracking-widest px-6 py-3 transition-all duration-300 flex items-center justify-center gap-2 overflow-hidden cursor-pointer";
+            const variants = {
+                primary: "bg-cyan-900/40 hover:bg-cyan-800/60 border border-cyan-500/50 hover:border-cyan-400 text-cyan-300 hover:text-cyan-100 hover:shadow-[0_0_20px_rgba(34,211,238,0.4)]",
+                secondary: "bg-slate-800/40 hover:bg-slate-700/60 border border-slate-600 hover:border-slate-400 text-slate-400 hover:text-slate-200",
+                danger: "bg-red-900/20 hover:bg-red-900/40 border border-red-500/50 hover:border-red-400 text-red-400 hover:text-red-200"
+            };
+
+            return (
+                <button onClick={onClick} disabled={disabled} className={`${baseStyle} ${variants[variant]} ${disabled ? 'opacity-50 cursor-not-allowed' : ''} ${className}`}>
+                    <span className="relative z-10 flex items-center gap-2">{children}</span>
+                    {!disabled && <div className="absolute inset-0 -translate-x-full group-hover:translate-x-0 bg-gradient-to-r from-transparent via-cyan-500/10 to-transparent transition-transform duration-500 ease-in-out"></div>}
+                </button>
+            );
+        };
+
+        const JarvisInput = ({ label, placeholder, value, onChange, type = "text", multiline = false }) => (
+            <div className="mb-4">
+                <label className="block text-xs font-mono text-cyan-500 uppercase tracking-wider mb-2">{label}</label>
+                {multiline ? (
+                    <textarea 
+                        value={value} 
+                        onChange={onChange}
+                        rows={5}
+                        className="w-full bg-slate-950/50 border border-cyan-900 focus:border-cyan-400 text-cyan-100 p-3 outline-none font-mono text-sm transition-colors rounded-sm"
+                        placeholder={placeholder}
+                    />
+                ) : (
+                    <input 
+                        type={type} 
+                        value={value} 
+                        onChange={onChange}
+                        className="w-full bg-slate-950/50 border border-cyan-900 focus:border-cyan-400 text-cyan-100 p-3 outline-none font-mono text-sm transition-colors rounded-sm"
+                        placeholder={placeholder}
+                    />
+                )}
+            </div>
+        );
+
+
+        // --- 3. LOGIQUE MÉTIER & DONNÉES ---
+
+        const INITIAL_DB_TEMPLATE = `const express = require("express");
+const cors = require("cors");
+const mysql = require("mysql2/promise");
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// Connexion DB auto-gérée par StarkWeb
+const dbConfig = {
+  host: process.env.DB_HOST,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME
+};
+
+// Vos routes ici...
+`;
+
+        const LOGS_MOCK = [
+            "[SYSTEM] Initialisation du noyau StarkWeb...",
+            "[BOOT] Vérification des protocoles réseau...",
+            "[NETWORK] Interface détectée: Wi-Fi (192.168.1.42)",
+            "[NODE] Environnement Node.js v18.16.0 prêt.",
+            "[STARK] En attente de déploiement..."
+        ];
+
+        // --- 4. COMPOSANT PRINCIPAL ---
+
+        function StarkWeb() {
+            const [view, setView] = useState('dashboard');
+            const [repos, setRepos] = useState([
+                { id: 1, name: "Project-Ultron", desc: "Interface de surveillance réseau", status: "stopped", port: 3000 }
+            ]);
+            const [currentRepo, setCurrentRepo] = useState(null);
+            const [wizardStep, setWizardStep] = useState(1);
+            const [logs, setLogs] = useState(LOGS_MOCK);
+            const logsEndRef = useRef(null);
+            const [deploymentInfo, setDeploymentInfo] = useState(null);
+
+
+            useEffect(() => {
+                logsEndRef.current?.scrollIntoView({ behavior: "smooth" });
+            }, [logs]);
+
+            const addLog = (msg) => {
+                const time = new Date().toLocaleTimeString('fr-FR');
+                setLogs(prev => [...prev, `[${time}] ${msg}`]);
+            };
+
+            const [formData, setFormData] = useState({
+                name: "",
+                desc: "",
+                files: [],
+                backendEnabled: true,
+                dbHost: "localhost",
+                dbUser: "root",
+                dbPass: "",
+                dbName: "",
+                serverCode: INITIAL_DB_TEMPLATE
+            });
+
+            const handleCreateRepo = () => {
+                setFormData({ ...formData, name: "", desc: "", files: [] });
+                setWizardStep(1);
+                setView('wizard');
+            };
+
+            const handleFileUpload = (e) => {
+                const newFiles = Array.from(e.target.files).map(f => ({ name: f.name, size: (f.size / 1024).toFixed(2) + ' KB' }));
+                setFormData(prev => ({ ...prev, files: [...prev.files, ...newFiles] }));
+            };
+            //Connexion réelle avec le backend
+            const handleDeploy = async () => {
+  addLog("[UI] Initialisation du déploiement...");
+
+  try {
+    const res = await fetch("http://localhost:4545/deploy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        projectPath: formData.projectPath // ← NOUVEAU
+      })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      addLog(`[ERROR] ${data.error}`);
+      return;
+    }
+
+    addLog("[SYSTEM] Déploiement réussi ✔");
+    setView("monitor");
+
+  } catch (err) {
+    addLog("[NETWORK ERROR] Core injoignable");
+  }
+};
+
+            
+            const stopServer = (repoId) => {
+                setRepos(repos.map(r => r.id === repoId ? { ...r, status: "stopped" } : r));
+                addLog(`[STOP] Serveur ${repoId} arrêté.`);
+                if (currentRepo?.id === repoId) setView('dashboard');
+            };
+
+            // Rendu Dashboard
+            const renderDashboard = () => (
+                <div className="space-y-6 animate-in fade-in duration-500">
+                    <div className="flex justify-between items-end border-b border-cyan-900/50 pb-4">
+                        <div>
+                            <h2 className="text-3xl font-light text-white tracking-widest uppercase">Dépôts <span className="text-cyan-400 font-bold">Actifs</span></h2>
+                            <p className="text-cyan-600 font-mono text-xs mt-1">:: GESTION CENTRALISÉE DES INSTANCES ::</p>
+                        </div>
+                        <JarvisButton onClick={handleCreateRepo}>
+                            <Icons.FolderPlus size={16} /> Nouveau Dépôt
+                        </JarvisButton>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {repos.map((repo) => (
+                            <JarvisCard key={repo.id} className="group hover:bg-slate-800/80 transition-colors">
+                                <div className="flex justify-between items-start mb-4">
+                                    <div className="p-2 bg-cyan-900/30 rounded border border-cyan-500/20">
+                                        <Icons.Code className="text-cyan-400" size={24} />
+                                    </div>
+                                    <div className={`px-2 py-1 rounded text-[10px] font-mono border ${repo.status === 'running' ? 'border-green-500/50 text-green-400 bg-green-900/20' : 'border-slate-600 text-slate-500'}`}>
+                                        {repo.status === 'running' ? 'ONLINE' : 'OFFLINE'}
+                                    </div>
+                                </div>
+                                <h3 className="text-xl text-white font-medium">{repo.name}</h3>
+                                <p className="text-cyan-600 text-sm mb-6 h-10 line-clamp-2">{repo.desc}</p>
+                                
+                                <div className="flex gap-2 mt-auto">
+                                    {repo.status === 'running' ? (
+                                        <>
+                                            <JarvisButton variant="primary" className="flex-1" onClick={() => { setCurrentRepo(repo); setView('monitor'); }}>
+                                                <Icons.Activity size={14} /> Monitor
+                                            </JarvisButton>
+                                            <JarvisButton variant="danger" className="w-12 px-0" onClick={() => stopServer(repo.id)}>
+                                                <Icons.Square size={14} fill="currentColor" />
+                                            </JarvisButton>
+                                        </>
+                                    ) : (
+                                        <JarvisButton variant="secondary" className="flex-1 border-dashed" onClick={() => {
+                                                addLog(`[BOOT] Redémarrage de ${repo.name}...`);
+                                                setRepos(repos.map(r => r.id === repo.id ? { ...r, status: "running" } : r));
+                                                setCurrentRepo(repo);
+                                                setTimeout(() => setView('monitor'), 1000);
+                                            }}>
+                                            <Icons.Play size={14} /> Démarrer
+                                        </JarvisButton>
+                                    )}
+                                </div>
+                            </JarvisCard>
+                        ))}
+                        
+                        <button onClick={handleCreateRepo} className="border-2 border-dashed border-cyan-900/50 rounded-lg flex flex-col items-center justify-center p-6 text-cyan-800 hover:text-cyan-400 hover:border-cyan-500/50 transition-all group">
+                            <Icons.FolderPlus size={48} className="mb-2 opacity-50 group-hover:opacity-100 transition-opacity" />
+                            <span className="font-mono text-sm tracking-widest">INITIALISER UN DÉPÔT</span>
+                        </button>
+                    </div>
+                </div>
+            );
+
+            // Rendu Wizard
+            const renderWizard = () => (
+                <div className="max-w-4xl mx-auto animate-in slide-in-from-bottom-4 duration-500">
+                    <div className="flex justify-between items-center mb-8 relative">
+                        <div className="absolute top-1/2 left-0 w-full h-0.5 bg-cyan-900/50 -z-10"></div>
+                        {[1, 2, 3].map((step) => (
+                            <div key={step} className={`flex flex-col items-center gap-2 bg-slate-950 px-4 z-10 transition-colors ${wizardStep >= step ? 'text-cyan-400' : 'text-slate-600'}`}>
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center border font-mono font-bold ${wizardStep >= step ? 'border-cyan-400 bg-cyan-900/30 shadow-[0_0_10px_rgba(34,211,238,0.5)]' : 'border-slate-700 bg-slate-900'}`}>
+                                    {step}
+                                </div>
+                                <span className="text-[10px] uppercase tracking-widest font-mono">
+                                    {step === 1 ? 'Frontend' : step === 2 ? 'Backend' : 'Launch'}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+
+                    <JarvisCard className="min-h-[400px]">
+                        {wizardStep === 1 && (
+                            <div className="space-y-6">
+                                <div className="flex items-center gap-3 border-b border-cyan-900/50 pb-2 mb-6">
+                                    <Icons.Layers className="text-cyan-400" />
+                                    <h3 className="text-lg font-light text-white">CONFIGURATION <span className="font-bold">FRONT-END</span></h3>
+                                </div>
+                                
+                                <div className="grid grid-cols-2 gap-6">
+                                    <div className="space-y-4">
+                                        <JarvisInput 
+                                            label="Nom du Dépôt" 
+                                            placeholder="ex: Project-Iron-Legion" 
+                                            value={formData.name} 
+                                            onChange={(e) => setFormData({...formData, name: e.target.value})} 
+                                        />
+                                        <JarvisInput 
+                                            label="Description" 
+                                            placeholder="Documentation courte du projet..." 
+                                            value={formData.desc} 
+                                            multiline
+                                            onChange={(e) => setFormData({...formData, desc: e.target.value})} 
+                                        />
+                                    </div>
+                                    
+                                    <div className="border border-cyan-900/50 bg-slate-950/30 rounded p-4 flex flex-col">
+                                        <label className="block text-xs font-mono text-cyan-500 uppercase tracking-wider mb-2">Fichiers Statiques</label>
+                                        <div className="flex-1 border-2 border-dashed border-cyan-900/50 hover:border-cyan-400/50 rounded flex flex-col items-center justify-center p-4 transition-colors relative cursor-pointer group">
+                                            <input type="file" multiple className="absolute inset-0 opacity-0 cursor-pointer" onChange={handleFileUpload} />
+                                            <Icons.Upload className="text-cyan-700 group-hover:text-cyan-400 mb-2 transition-colors" />
+                                            <p className="text-xs text-cyan-600 text-center">Glisser-déposer HTML, CSS, JS, Assets</p>
+                                        </div>
+                                        
+                                        {formData.files.length > 0 && (
+                                            <div className="mt-4 max-h-32 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                                                {formData.files.map((f, i) => (
+                                                    <div key={i} className="flex justify-between text-xs text-cyan-300 font-mono bg-cyan-900/20 p-1 px-2 rounded">
+                                                        <span>{f.name}</span>
+                                                        <span className="opacity-50">{f.size}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                
+                                <div className="flex justify-end pt-4">
+                                    <JarvisButton onClick={() => setWizardStep(2)} disabled={!formData.name}>
+                                        Suivant <Icons.ArrowRight size={16} />
+                                    </JarvisButton>
+                                </div>
+                            </div>
+                        )}
+
+                        {wizardStep === 2 && (
+                            <div className="space-y-6">
+                                <div className="flex items-center gap-3 border-b border-cyan-900/50 pb-2 mb-6">
+                                    <Icons.Database className="text-cyan-400" />
+                                    <h3 className="text-lg font-light text-white">CONFIGURATION <span className="font-bold">BACK-END</span> (MySQL)</h3>
+                                </div>
+
+                                <div className="grid grid-cols-12 gap-6">
+                                    <div className="col-span-4 space-y-3 border-r border-cyan-900/30 pr-6">
+                                        <h4 className="text-xs font-mono text-cyan-400 mb-2">:: CONNEXION SGBD ::</h4>
+                                        <JarvisInput label="Host" value={formData.dbHost} onChange={(e) => setFormData({...formData, dbHost: e.target.value})} />
+                                        <JarvisInput label="User" value={formData.dbUser} onChange={(e) => setFormData({...formData, dbUser: e.target.value})} />
+                                        <JarvisInput label="Password" type="password" value={formData.dbPass} onChange={(e) => setFormData({...formData, dbPass: e.target.value})} />
+                                        <JarvisInput label="Database" value={formData.dbName} onChange={(e) => setFormData({...formData, dbName: e.target.value})} />
+                                    </div>
+
+                                    <div className="col-span-8 flex flex-col h-full">
+                                        <div className="flex justify-between items-center mb-2">
+                                            <h4 className="text-xs font-mono text-cyan-400">:: SERVER.JS (NODE.JS) ::</h4>
+                                            <span className="text-[10px] text-cyan-600 px-2 border border-cyan-900 rounded">Read-Only Template</span>
+                                        </div>
+                                        <div className="flex-1 bg-slate-950 border border-cyan-900/50 p-4 font-mono text-xs text-cyan-300 rounded overflow-auto custom-scrollbar relative">
+                                            <pre>{formData.serverCode}</pre>
+                                            <div className="absolute top-2 right-2 flex gap-1">
+                                                <div className="w-2 h-2 rounded-full bg-red-500"></div>
+                                                <div className="w-2 h-2 rounded-full bg-yellow-500"></div>
+                                                <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex justify-between pt-4">
+                                    <JarvisButton variant="secondary" onClick={() => setWizardStep(1)}>Retour</JarvisButton>
+                                    <JarvisButton onClick={() => setWizardStep(3)}>Valider la config</JarvisButton>
+                                </div>
+                            </div>
+                        )}
+
+                        {wizardStep === 3 && (
+                            <div className="flex flex-col items-center justify-center text-center h-full py-10 space-y-8">
+                                <div className="relative">
+                                    <div className="absolute inset-0 animate-ping rounded-full border border-cyan-400 opacity-20"></div>
+                                    <div className="relative w-24 h-24 rounded-full border-2 border-cyan-500 flex items-center justify-center bg-cyan-900/20 shadow-[0_0_30px_rgba(6,182,212,0.3)]">
+                                        <Icons.Cpu size={40} className="text-cyan-100" />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h3 className="text-2xl text-white font-light tracking-widest mb-2">SYSTÈMES PRÊTS</h3>
+                                    <p className="text-cyan-400 font-mono text-sm max-w-md mx-auto">
+                                        Le dépôt <span className="text-white font-bold">{formData.name}</span> est configuré.
+                                        Prêt pour l'injection sur le réseau local.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-4 text-left w-full max-w-lg bg-slate-950/50 p-4 rounded border border-cyan-900/30">
+                                    <div className="flex items-center gap-2 text-xs font-mono text-cyan-300"><Icons.CheckCircle size={12} className="text-green-400"/> Front-end Assets</div>
+                                    <div className="flex items-center gap-2 text-xs font-mono text-cyan-300"><Icons.CheckCircle size={12} className="text-green-400"/> Node.js Core</div>
+                                    <div className="flex items-center gap-2 text-xs font-mono text-cyan-300"><Icons.CheckCircle size={12} className="text-green-400"/> MySQL Driver</div>
+                                </div>
+
+                                <div className="w-full max-w-lg text-left">
+    <JarvisInput
+        label="Chemin absolu du projet (local)"
+        placeholder="C:\severin\PROJETS\Projet STARK\starkweb\projects\tero"
+        value={formData.projectPath}
+        onChange={(e) =>
+            setFormData({ ...formData, projectPath: e.target.value })
+        }
+    />
+    <p className="text-[10px] text-cyan-600 font-mono mt-1">
+        :: Dossier existant sur la machine (frontend / backend)
+    </p>
+</div>
+
+
+                                <div className="flex justify-between w-full pt-6">
+                                    <JarvisButton
+    onClick={handleDeploy}
+    disabled={!formData.projectPath}
+    className="px-10 py-4 text-sm bg-cyan-700/50 hover:bg-cyan-600/50 border-cyan-400"
+>
+    <Icons.Globe size={18} /> INITIALISER LE DÉPLOIEMENT
+</JarvisButton>
+
+                                </div>
+                            </div>
+                        )}
+                    </JarvisCard>
+                </div>
+            );
+
+            // Rendu Monitor
+            const renderMonitor = () => {
+                if (!currentRepo) return null;
+                return (
+                    <div className="animate-in zoom-in-95 duration-500 h-full flex flex-col">
+                        <div className="flex justify-between items-start mb-6">
+                            <div>
+                                <h2 className="text-2xl text-white font-mono flex items-center gap-3">
+                                    {currentRepo.name} <span className="text-xs px-2 py-1 bg-green-900/30 text-green-400 border border-green-500/30 rounded flex items-center gap-1 animate-pulse"><Icons.Wifi size={10}/> ONLINE</span>
+                                </h2>
+                                <p className="text-cyan-600 font-mono text-xs mt-1">PID: 4592 // PORT: {currentRepo.port}</p>
+                            </div>
+                            <JarvisButton variant="secondary" onClick={() => setView('dashboard')}>
+                                Fermer le moniteur
+                            </JarvisButton>
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
+                            <div className="lg:col-span-2 space-y-6 flex flex-col">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <JarvisCard className="flex flex-col items-center justify-center py-8 bg-cyan-950/20">
+                                        <Icons.Globe size={32} className="text-cyan-400 mb-2" />
+                                        <span className="text-xs font-mono text-cyan-600 uppercase">URL Locale</span>
+                                        <span className="text-xl text-white font-bold tracking-wider mt-1 select-all cursor-pointer hover:text-cyan-300 transition-colors">
+                                            192.168.1.42:{currentRepo.port}
+                                        </span>
+                                    </JarvisCard>
+                                    <JarvisCard className="flex flex-col items-center justify-center py-8 bg-cyan-950/20">
+                                        <Icons.Database size={32} className="text-cyan-400 mb-2" />
+                                        <span className="text-xs font-mono text-cyan-600 uppercase">Base de données</span>
+                                        <span className="text-xl text-white font-bold tracking-wider mt-1 flex items-center gap-2">
+                                            <span className="w-2 h-2 rounded-full bg-green-500"></span> CONNECTÉ
+                                        </span>
+                                    </JarvisCard>
+                                </div>
+
+                                <JarvisCard className="flex-1 flex flex-col p-0 overflow-hidden min-h-[300px] border-cyan-500/50">
+                                    <div className="bg-cyan-950/50 p-2 border-b border-cyan-900/50 flex justify-between items-center px-4">
+                                        <span className="text-xs font-mono text-cyan-400 flex items-center gap-2"><Icons.Terminal size={12}/> STARKWEB CONSOLE OUTPUT</span>
+                                        <div className="flex gap-1.5">
+                                            <div className="w-2 h-2 rounded-full bg-slate-700"></div>
+                                            <div className="w-2 h-2 rounded-full bg-slate-700"></div>
+                                        </div>
+                                    </div>
+                                    <div className="flex-1 bg-slate-950 p-4 font-mono text-xs text-green-400/80 overflow-y-auto custom-scrollbar">
+                                        {logs.map((log, i) => (
+                                            <div key={i} className="mb-1 border-l-2 border-transparent hover:border-cyan-500/50 hover:bg-white/5 px-2 py-0.5 transition-colors">
+                                                {log}
+                                            </div>
+                                        ))}
+                                        <div ref={logsEndRef} />
+                                    </div>
+                                </JarvisCard>
+                            </div>
+
+                            <div className="space-y-4">
+                                <JarvisCard className="h-full flex flex-col">
+                                    <h4 className="text-xs font-mono text-cyan-400 mb-4 border-b border-cyan-900/50 pb-2">COMMAND CENTER</h4>
+                                    
+                                    <div className="space-y-3 mb-8">
+                                        <div className="flex justify-between text-xs text-cyan-100">
+                                            <span>CPU Usage</span>
+                                            <span>12%</span>
+                                        </div>
+                                        <div className="w-full bg-slate-800 h-1 rounded overflow-hidden">
+                                            <div className="bg-cyan-400 h-full w-[12%]"></div>
+                                        </div>
+                                        
+                                        <div className="flex justify-between text-xs text-cyan-100 mt-4">
+                                            <span>Memory</span>
+                                            <span>248 MB</span>
+                                        </div>
+                                        <div className="w-full bg-slate-800 h-1 rounded overflow-hidden">
+                                            <div className="bg-cyan-400 h-full w-[35%]"></div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3 mt-auto">
+                                        <JarvisButton variant="secondary" className="w-full justify-start"><Icons.FileCode size={14}/> Explorer les fichiers</JarvisButton>
+                                        <JarvisButton variant="secondary" className="w-full justify-start"><Icons.Settings size={14}/> Configuration MySQL</JarvisButton>
+                                        <hr className="border-cyan-900/30 my-2" />
+                                        <JarvisButton variant="danger" className="w-full" onClick={() => stopServer(currentRepo.id)}>
+                                            <Icons.Square size={14} fill="currentColor" /> ARRÊT D'URGENCE
+                                        </JarvisButton>
+                                    </div>
+                                </JarvisCard>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-950 text-cyan-100 font-sans selection:bg-cyan-500/30 selection:text-white overflow-x-hidden relative">
+                    {/* Background Effects */}
+                    <div className="fixed inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(6,182,212,0.1),transparent_70%)] pointer-events-none"></div>
+                    
+                    {/* HUD Lines - Top */}
+                    <div className="fixed top-0 left-0 w-full h-16 border-b border-cyan-900/30 z-0 pointer-events-none flex justify-between px-10 items-end pb-2">
+                        <span className="text-[10px] text-cyan-800 font-mono">SYS.VER.4.2.0</span>
+                        <div className="flex gap-4">
+                            <div className="w-32 h-1 bg-cyan-900/20"></div>
+                            <div className="w-8 h-1 bg-cyan-500/50"></div>
+                        </div>
+                    </div>
+
+                    <div className="relative z-10 container mx-auto p-6 min-h-screen flex flex-col">
+                        {/* Header */}
+                        <header className="flex justify-between items-center mb-10 pl-2">
+                            <div className="flex items-center gap-3">
+                                <div className="relative w-10 h-10 flex items-center justify-center border border-cyan-400 rounded-full bg-cyan-950/50 shadow-[0_0_15px_rgba(34,211,238,0.3)]">
+                                    <Icons.ShieldCheck className="text-cyan-400" size={20} />
+                                </div>
+                                <div>
+                                    <h1 className="text-2xl font-bold tracking-widest text-white uppercase" style={{ textShadow: "0 0 10px rgba(34,211,238,0.5)" }}>
+                                        Stark<span className="text-cyan-400">Web</span>
+                                    </h1>
+                                    <p className="text-[10px] text-cyan-600 font-mono tracking-[0.2em] leading-none">LOCAL ENVIRONMENT PROTOCOL</p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-4 text-xs font-mono text-cyan-600 bg-slate-900/50 px-4 py-2 rounded-full border border-cyan-900/30">
+                                <span className="flex items-center gap-2"><Icons.Wifi size={12} className="animate-pulse" /> NETWORK SECURE</span>
+                                <span className="w-px h-3 bg-cyan-800"></span>
+                                <span>192.168.1.42</span>
+                            </div>
+                        </header>
+
+                        {/* Content Area */}
+                        <main className="flex-1 relative">
+                            {view === 'dashboard' && renderDashboard()}
+                            {view === 'wizard' && renderWizard()}
+                            {view === 'monitor' && renderMonitor()}
+                        </main>
+
+                        {/* Footer Signature */}
+                        <footer className="mt-6 border-t border-cyan-900/30 pt-4 flex justify-between items-center text-[10px] text-cyan-700 font-mono uppercase tracking-widest">
+                            <span>Stark Industries © 2025</span>
+                            <span className="flex items-center gap-2">
+                                <span>Powered by Node.js</span>
+                                <div className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse"></div>
+                            </span>
+                        </footer>
+                    </div>
+                </div>
+            );
+        }
+
+        // --- 5. INITIALISATION DU RENDU ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<StarkWeb />);
+    </script>
+</body>
+</html>
